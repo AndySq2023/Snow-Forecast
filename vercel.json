@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "api/auto.js": { "maxDuration": 60 },
+    "api/snow.js": { "maxDuration": 60 }
+  }
+}

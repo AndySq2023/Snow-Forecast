@@ -30,6 +30,13 @@ function card(r, i, report) {
     h += `<div class="hero"><div class="big"><span class="approx">≈</span>${hl.depthCm}<small>cm</small></div>` +
       `<div class="what">at the top, ${hl.elevation}m${hl.villageCm != null ? `<br><strong>≈${hl.villageCm}cm</strong> in the village, ${hl.villageElevation}m` : ''}` +
       `<br><span class="model-tag">model · updated hourly</span></div></div>` + patrolLine;
+  } else if (hl?.source === 'automatic') {
+    // Val Thorens: Météo-France's automatic sensor, hourly, published each morning.
+    const a = r.auto;
+    h += `<div class="hero"><div class="big">${a.depthCm}<small>cm</small></div>` +
+      `<div class="what">measured at ${a.altitude}m<br><span class="model-tag">automatic sensor · hourly</span></div></div>` +
+      `<div class="obs">Sensor reading ${esc(fmtWhen.format(new Date(a.observedAt)))} · ${ago(a.ageHours)} · published daily</div>` +
+      (m && !m.lastSeason && m.depthCm != null ? patrolLine.replace('Patrol reading ', `Patrol reading <b>${m.depthCm}cm</b> at ${m.altitude}m · `) : '');
   } else if (hl) {
     h += `<div class="hero${hl.kind === 'stale' ? ' dim' : ''}"><div class="big">${m.depthCm}<small>cm</small></div>` +
       `<div class="what">measured at ${m.altitude}m${m.depthHigherCm != null ? `<br><strong>${m.depthHigherCm}cm</strong> higher up` : ''}</div></div>` + patrolLine;
@@ -42,7 +49,7 @@ function card(r, i, report) {
     `<div class="stat"><div class="k">Next 24h</div><div class="v">${cmv(s?.next24Cm)}</div><div class="n">${s ? `at the top · village ${v.next24Cm ?? '–'}cm` : 'no forecast'}</div></div>` +
     `<div class="stat"><div class="k">Next 72h</div><div class="v">${cmv(s?.next72Cm)}</div><div class="n">${s ? `at the top · village ${v.next72Cm ?? '–'}cm` : 'no forecast'}</div></div>` +
     `</div>`;
-  if (v || (m && !m.lastSeason)) h += profile(r, report.snowLineM, SERIES[i]);
+  if (v || r.auto || (m && !m.lastSeason)) h += profile(r, report.snowLineM, SERIES[i]);
   return h + '</section>';
 }
 

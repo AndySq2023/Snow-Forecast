@@ -104,7 +104,7 @@ test('the report carries a snow line from trusted depths only', () => {
 
 test('headline: a recent patrol reading leads', () => {
   const h = headlineFor({ depthCm: 70, altitude: 1780, stale: false, lastSeason: false }, { depthCm: 17, elevation: 1850 }, { depthCm: 104, elevation: 2738, label: 'La Saulire' });
-  assert.deepEqual(h, { kind: 'measured', depthCm: 70, elevation: 1780 });
+  assert.deepEqual(h, { kind: 'measured', source: 'patrol', depthCm: 70, elevation: 1780, observedAt: undefined });
 });
 
 test('headline: an old reading gives way to the model at the top, village alongside', () => {
@@ -123,4 +123,30 @@ test('the report carries a headline per resort', () => {
   const c = r.resorts.find((x) => x.id === 'courchevel');
   assert.equal(c.headline.kind, 'model');
   assert.equal(c.headline.depthCm, 90);
+});
+
+const autoVT = (over = {}) => ({ id: '73257005', name: 'VAL THORENS_SAPC', altitude: 2277, observedAt: '2026-11-23T04:00:00Z', depthCm: 69, history: [], ...over });
+
+test('headline: an automatic sensor leads when the patrol has nothing recent', () => {
+  const h = headlineFor(null, { depthCm: 60, elevation: 2300 }, { depthCm: 98, elevation: 3200 }, { ...autoVT(), stale: false });
+  assert.equal(h.kind, 'measured');
+  assert.equal(h.source, 'automatic');
+  assert.equal(h.depthCm, 69);
+});
+
+test('headline: patrol and sensor both fresh → the newer one leads', () => {
+  const patrol = { depthCm: 80, altitude: 2283, stale: false, lastSeason: false, observedAt: '2026-11-23T07:00:00Z' };
+  assert.equal(headlineFor(patrol, null, null, { ...autoVT({ observedAt: '2026-11-23T04:00:00Z' }), stale: false }).source, 'patrol');
+  assert.equal(headlineFor(patrol, null, null, { ...autoVT({ observedAt: '2026-11-23T09:00:00Z' }), stale: false }).source, 'automatic');
+});
+
+test('the report attaches the Val Thorens sensor and the valley sensor, and uses both for the snow line', () => {
+  const auto = { 73257005: autoVT(), 73257001: autoVT({ id: '73257001', name: 'ST-MARTIN DE BELLEVILLE', altitude: 1443, depthCm: 0 }) };
+  const r = buildReport({ stations: {}, forecast: null, auto, nowMs: NOW });
+  const vt = r.resorts.find((x) => x.id === 'valthorens');
+  assert.equal(vt.auto.depthCm, 69);
+  assert.equal(vt.headline.source, 'automatic');
+  assert.equal(r.resorts.find((x) => x.id === 'menuires').valley.altitude, 1443);
+  // bare at 1443m, 69cm at 2277m → halfway
+  assert.equal(r.snowLineM, 1850);
 });

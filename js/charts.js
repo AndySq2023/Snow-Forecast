@@ -120,13 +120,19 @@ function heatTable(rows, blocks) {
 
 // ---------------------------------------------------------------- season lines
 export function seasonChart(container, report) {
-  const series = report.resorts.map((r, i) => ({ r, i, pts: (r.measured?.history ?? []).filter((p) => p.depthCm != null) }))
+  // Patrol readings where there are any; otherwise the automatic sensor (Val Thorens).
+  const historyOf = (r) => (r.measured?.history?.length ? r.measured.history : r.auto?.history ?? []);
+  const series = report.resorts.map((r, i) => ({ r, i, pts: historyOf(r).filter((p) => p.depthCm != null) }))
     .filter((s) => s.pts.length);
-  const missing = report.resorts.filter((r) => !(r.measured?.history ?? []).length).map((r) => r.name);
+  const missing = report.resorts.filter((r) => !historyOf(r).length).map((r) => r.name);
   if (!series.length) {
     container.innerHTML = '<p class="empty">No patrol readings yet this season.</p>';
     return;
   }
+  // Start a few days before the first snow: the sensors report zeros all autumn.
+  const firstSnow = series.flatMap((s) => s.pts.filter((p) => p.depthCm > 0).map((p) => p.date)).sort()[0];
+  const startAt = firstSnow ? new Date(wall(firstSnow).getTime() - 5 * 864e5).toISOString().slice(0, 10) : null;
+  if (startAt) series.forEach((s) => { s.pts = s.pts.filter((p) => p.date >= startAt); });
   const allDates = series.flatMap((s) => s.pts.map((p) => p.date)).sort();
   const t0 = wall(allDates[0]).getTime(), t1 = Math.max(wall(allDates.at(-1)).getTime(), t0 + 7 * 864e5);
   const maxD = Math.max(20, ...series.flatMap((s) => s.pts.map((p) => p.depthCm)));
@@ -191,13 +197,19 @@ export function seasonChart(container, report) {
 export function profile(r, snowLineM, color) {
   const m = r.measured, v = r.village, s = r.summit;
   const pts = [];
-  if (v) pts.push({ elev: v.elevation, cm: v.depthCm, label: `${v.label}`, src: 'model' });
-  if (m && m.depthCm != null && !m.lastSeason) pts.push({ elev: m.altitude, cm: m.depthCm, label: 'Patrol station', src: m.stale ? 'old reading' : 'measured' });
-  if (s) pts.push({ elev: s.elevation, cm: s.depthCm, label: s.label, src: 'model' });
+  const a = r.auto, val = r.valley;
+  // x is the dot's place along the stylised ridge (0–220, scaled below)
+  if (val && val.depthCm != null) pts.push({ x: 12, elev: val.altitude, cm: val.depthCm, label: 'Valley sensor', src: val.stale ? 'old reading' : 'measured hourly' });
+  if (v) pts.push({ x: 70, elev: v.elevation, cm: v.depthCm, label: `${v.label}`, src: 'model' });
+  if (m && m.depthCm != null && !m.lastSeason) pts.push({ x: 52, elev: m.altitude, cm: m.depthCm, label: 'Patrol station', src: m.stale ? 'old reading' : 'measured' });
+  if (a && a.depthCm != null) pts.push({ x: 88, elev: a.altitude, cm: a.depthCm, label: 'Automatic sensor', src: a.stale ? 'old reading' : 'measured hourly' });
+  if (s) pts.push({ x: 200, elev: s.elevation, cm: s.depthCm, label: s.label, src: 'model' });
   const lo = Math.min(...pts.map((p) => p.elev)) - 350, hi = Math.max(...pts.map((p) => p.elev)) + 150;
   const W = 300, H = 110, k = W / 220, Y = (e) => H - ((e - lo) / (hi - lo)) * H;
   // a stylised ridge rising from the village (left) to the summit (right)
-  const ridge = [[0, lo + 80], [30, lo + 250], [70, v ? v.elevation : lo + 400], [105, (v?.elevation ?? lo) + 250], [125, (v?.elevation ?? lo) + 180],
+  // With a valley sensor the slope starts at its altitude, so its dot sits on the ground.
+  const foot = val && val.depthCm != null ? val.altitude : null;
+  const ridge = [[0, foot != null ? foot - 40 : lo + 80], [30, foot != null ? foot + 60 : lo + 250], [70, v ? v.elevation : lo + 400], [105, (v?.elevation ?? lo) + 250], [125, (v?.elevation ?? lo) + 180],
     [160, (s?.elevation ?? hi) - 300], [178, (s?.elevation ?? hi) - 380], [200, s ? s.elevation : hi - 150], [220, (s?.elevation ?? hi) - 200]];
   const path = `M0,${H}` + ridge.map(([x, e]) => `L${(x * k).toFixed(1)},${Y(e).toFixed(1)}`).join('') + `L${W},${H}Z`;
   const snowY = snowLineM != null ? Y(snowLineM) : null;
@@ -209,7 +221,7 @@ export function profile(r, snowLineM, color) {
   if (snowY !== null && snowY > 0) svg += `<rect x="0" y="0" width="${W}" height="${Math.min(H, snowY)}" fill="#e9f0f8" clip-path="url(#${id})" opacity="0.92"/>`;
   if (fl != null && fl > lo && fl < hi) svg += `<line x1="0" x2="${W}" y1="${Y(fl)}" y2="${Y(fl)}" class="fl"/><text x="4" y="${Y(fl) - 4}" class="fll">0°C ${fl}m</text>`;
   pts.forEach((p) => {
-    const x = (p.label === 'Patrol station' ? 52 : p.elev === s?.elevation ? 200 : 70) * k;
+    const x = p.x * k;
     svg += `<circle cx="${x}" cy="${Y(p.elev)}" r="4" fill="${color}" stroke="var(--panel)" stroke-width="2"/>`;
   });
   svg += '</svg>';

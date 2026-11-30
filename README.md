@@ -20,7 +20,9 @@ want to know how much snow there is and when more is coming. No accounts, no not
 
 | | Source | Notes |
 |---|---|---|
-| Measured depth | Météo-France snow stations, read by each resort's ski patrol | Once or twice a day in season. Early/late season the readings can be days apart — the page shows their age, flags anything over 36h as *Old reading*, and treats anything over 3 weeks as last season's. |
+| Measured depth | Météo-France snow stations, read by each resort's ski patrol | Once or twice a day in season, published by Météo-France each morning. Early/late season the readings can be days apart — the page shows their age, flags anything over 36h as *Old reading*, and treats anything over 3 weeks as last season's. |
+| Automatic sensors | Météo-France hourly data for Savoie | Val Thorens (2277m) has an automatic snow-depth sensor, and Saint-Martin-de-Belleville (1443m) one down the valley. Hourly readings, published once a day (~07:45, up to ~05:00 that morning). Courchevel, Méribel and Les Menuires have none. |
+| Headline depth | Whichever of the above is freshest | A measurement under 36h old leads. Otherwise the hourly model leads, as resort reports do: depth at the top, village underneath, marked *≈ model*. |
 | Forecast, model depth, freezing level | Open-Meteo | At each resort's village and summit. |
 | Snow line | Estimated from the two above | Halfway between the highest bare point and the lowest covered one. |
 | 3D terrain | AWS Terrain Tiles, rendered with MapLibre GL | Loaded from public CDNs, no key. |
@@ -51,10 +53,12 @@ js/charts.js      heatmap, season chart, mountain profiles (plain SVG)
 js/snowfall.js    falling-snow canvas (off for prefers-reduced-motion)
 js/live.js        Windy map embed + layer switch, webcam strip (refreshes every 8 min)
 api/snow.js       GET /api/snow → the report (CDN-cached 30 min; ?fresh=1 skips it)
+api/auto.js       GET /api/auto → the automatic sensors (CDN-cached 3h; /api/snow reads it)
 api/webcams.js    GET /api/webcams → one camera per resort (CDN-cached 4 min)
 lib/webcams.js    Windy Webcams API → picks the camera for each resort
 lib/resorts.js    the 4 resorts: station ids + forecast points (shared by server and page)
 lib/nivo.js       Météo-France station CSV → latest reading + season history per station
+lib/hourly.js     Météo-France hourly Savoie file (~20 MB, streamed) → automatic sensors
 lib/openmeteo.js  Open-Meteo → past/next snowfall, depth, 6-hour blocks, daily series
 lib/snow.js       combines both sources + estimates the snow line
 ```

@@ -19,6 +19,13 @@ Standalone project, unrelated to any other repo.
   faizpuru/meteofrance-montagne, MIT — keep NOTICE up to date), forecast from Open-Meteo
   (`lib/openmeteo.js`). One source failing must still return the other (`errors[]` in the report),
   and the page must render with either missing.
+- **Automatic sensors** (`lib/hourly.js`): Météo-France's hourly Savoie file, ~20 MB gz / ~240 MB
+  CSV, changes once a day. Always stream it (never buffer), filter by station id before splitting,
+  and keep it behind `/api/auto` (CDN 3h) — `/api/snow` reads that, not the file. Stations are mapped
+  in `lib/resorts.js` (`auto` = in-resort sensor that may lead, `valley` = profile/snow line only).
+- **Headline** (`headlineFor` in `lib/snow.js`) is the one rule for the big number on cards and map
+  pins: freshest non-stale measurement (patrol or automatic), else model at the top with the village
+  under it. Never make the model's village depth the headline — it reads far below the patrol board.
 - **Snow line** (`estimateSnowLine` in `lib/snow.js`) only uses trusted depths: recent patrol
   readings and the model. `snowLineKnown=false` means no data, not "no snow".
 - The Open-Meteo request order is `[village, summit]` per resort and `buildReport()` relies on it.
