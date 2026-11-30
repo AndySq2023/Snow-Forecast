@@ -13,6 +13,12 @@ Standalone project, unrelated to any other repo.
   `/api/webcams` cached ≤4 min, apart from `/api/snow`, and keep the page's 8-min refresh), link every
   image to `cam.link` on windy.com, never upscale/stretch images, and keep the "Webcams provided by
   windy.com — add a webcam" courtesy line next to them.
+- **Runs and lifts** (`data/pistes.json`, `js/pistes.js`, layers in `js/map3d.js`): a static
+  extract from OpenSkiMap made by `scripts/update-pistes.mjs` — never fetch OpenSkiMap at runtime.
+  The extract is ODbL: keep its `license` field, the NOTICE entry and the OpenStreetMap/OpenSkiMap
+  credit (map attribution + footer). Piste colours are the French signage convention
+  (`DIFFICULTY` in `js/pistes.js`), separate from the resort series colours. Show km by
+  difficulty, not run counts (OSM splits runs into segments).
 - **Dark theme only.** Colours are CSS tokens in `index.html`; resort series colours `--s1..--s4`
   are fixed to resort order (never re-assign by rank). Heatmap steps live in `js/charts.js`.
 - **Data:** measured depth from the Météo-France nivo CSV (`lib/nivo.js`, ported from

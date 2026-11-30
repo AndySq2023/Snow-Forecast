@@ -1,5 +1,6 @@
 import { heatmap, seasonChart, profile, SERIES, esc } from './charts.js';
-import { renderMap } from './map3d.js';
+import { renderMap, togglePistes } from './map3d.js';
+import { loadPistes, pisteStats, DIFFICULTY } from './pistes.js';
 import { setSnowfall } from './snowfall.js';
 import { initWindy, initWebcams } from './live.js';
 
@@ -49,6 +50,7 @@ function card(r, i, report) {
     `<div class="stat"><div class="k">Next 24h</div><div class="v">${cmv(s?.next24Cm)}</div><div class="n">${s ? `at the top · village ${v.next24Cm ?? '–'}cm` : 'no forecast'}</div></div>` +
     `<div class="stat"><div class="k">Next 72h</div><div class="v">${cmv(s?.next72Cm)}</div><div class="n">${s ? `at the top · village ${v.next72Cm ?? '–'}cm` : 'no forecast'}</div></div>` +
     `</div>`;
+  h += `<div class="terrain" data-resort="${r.id}"></div>`;
   if (v || r.auto || (m && !m.lastSeason)) h += profile(r, report.snowLineM, SERIES[i]);
   return h + '</section>';
 }
@@ -67,13 +69,32 @@ function heroLegend(report) {
     (now >= 0.3 ? `<span class="lg">❄️ Snowing now · ${now}cm/6h at the top</span>` : '');
 }
 
+/** Runs and lifts per resort (from OpenSkiMap): km by difficulty as a bar, and the lift count. */
+async function fillTerrain() {
+  let stats;
+  try { stats = pisteStats(await loadPistes()); } catch { return; }
+  document.querySelectorAll('.terrain[data-resort]').forEach((el) => {
+    const st = stats[el.dataset.resort];
+    if (!st || !st.km) return;
+    const types = Object.entries(st.liftsByType).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${t.toLowerCase()}${n > 1 ? 's' : ''}`).join(', ');
+    const segs = DIFFICULTY.filter((d) => st.byDifficulty[d.id] > 0.5);
+    el.innerHTML = `<div class="ter-head"><span><b>${Math.round(st.km)} km</b> of runs</span><span title="${esc(types)}"><b>${st.lifts}</b> lifts</span></div>` +
+      `<div class="ter-bar" role="img" aria-label="${esc(segs.map((d) => `${Math.round(st.byDifficulty[d.id])} km ${d.label.toLowerCase()}`).join(', '))}">` +
+      segs.map((d) => `<span class="${d.id === 'advanced' ? 'black' : ''}" style="flex:${st.byDifficulty[d.id].toFixed(1)};background:${d.color}" title="${Math.round(st.byDifficulty[d.id])} km ${d.label.toLowerCase()}"></span>`).join('') +
+      `</div><div class="ter-leg">${segs.map((d) => `<span><i style="background:${d.color}"></i>${Math.round(st.byDifficulty[d.id])} km ${d.label.toLowerCase()}</span>`).join('')}</div>`;
+  });
+}
+
+const PISTE_KEY = `<span class="lg piste-key">${DIFFICULTY.slice(0, 4).map((d) => `<i style="background:${d.color}"></i>`).join('')}runs · <i style="background:#2a2f36"></i>lifts <span class="dim">· tap one for its name</span></span>`;
+
 let mapFailed = false;
 function render(report) {
   $('updated').textContent = `Updated ${fmtTime.format(new Date(report.generatedAt))}`;
   $('banners').innerHTML = (report.errors || []).map((e) =>
     `<div class="banner">⚠ ${e.source === 'forecast' ? 'Forecast unavailable' : 'Patrol readings unavailable'}: ${esc(e.message)}</div>`).join('');
-  $('legend').innerHTML = heroLegend(report);
+  $('legend').innerHTML = heroLegend(report) + (mapFailed ? '' : PISTE_KEY);
   $('cards').innerHTML = report.resorts.map((r, i) => card(r, i, report)).join('');
+  fillTerrain();
   heatmap($('heat'), report);
   seasonChart($('season'), report);
   setSnowfall($('flakes'), snowingNow(report));
@@ -110,6 +131,9 @@ try {
   if (cached?.resorts) { render(cached); $('updated').textContent += ' · refreshing…'; }
 } catch {}
 $('refresh').addEventListener('click', () => load(true));
+$('pistes-toggle').addEventListener('click', (e) => {
+  e.currentTarget.setAttribute('aria-pressed', String(togglePistes()));
+});
 initWindy($('windy'));
 initWebcams($('webcams'), SERIES);
 load(false);

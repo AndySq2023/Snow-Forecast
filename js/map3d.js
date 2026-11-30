@@ -3,6 +3,7 @@
 // elevation from the open AWS Terrain Tiles (terrarium encoding, no key).
 
 import { RESORTS } from '../lib/resorts.js';
+import { loadPistes, DIFFICULTY, difficultyOf, liftLabel } from './pistes.js';
 
 const ML = 'https://unpkg.com/maplibre-gl@5.24.0/dist/';
 const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
@@ -12,6 +13,68 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let mapPromise = null;
 let map = null;
 let markers = [];
+let pistesOn = true;
+const PISTE_LAYERS = ['run-area', 'run-casing', 'run-line', 'lift-casing', 'lift-line'];
+
+const runColor = ['match', ['get', 'difficulty'],
+  ...DIFFICULTY.flatMap((d) => [d.id, d.color]), 'expert', '#111418', '#8a8f98'];
+const width = (base) => ['interpolate', ['linear'], ['zoom'], 10, base * 0.7, 13, base * 1.6, 15, base * 3];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Runs (coloured by difficulty) and lifts, draped on the terrain, with a popup per feature. */
+async function addPistes(maplibregl) {
+  const data = await loadPistes();
+  map.addSource('pistes', {
+    type: 'geojson', data,
+    attribution: 'Runs &amp; lifts: <a href="https://openskimap.org" target="_blank" rel="noopener">OpenSkiMap</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  });
+  const isRun = ['==', ['get', 'kind'], 'run'], isLift = ['==', ['get', 'kind'], 'lift'];
+  const lines = ['==', ['geometry-type'], 'LineString'];
+  const vis = { visibility: pistesOn ? 'visible' : 'none' };
+  map.addLayer({ id: 'run-area', type: 'fill', source: 'pistes', filter: ['all', isRun, ['==', ['geometry-type'], 'Polygon']], layout: vis,
+    paint: { 'fill-color': runColor, 'fill-opacity': 0.22 } });
+  map.addLayer({ id: 'run-casing', type: 'line', source: 'pistes', filter: ['all', isRun, lines], layout: { ...vis, 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-opacity': 0.75, 'line-width': width(2.2) } });
+  map.addLayer({ id: 'run-line', type: 'line', source: 'pistes', filter: ['all', isRun, lines], layout: { ...vis, 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': runColor, 'line-width': width(1.2),
+      'line-dasharray': ['case', ['==', ['get', 'difficulty'], 'freeride'], ['literal', [2, 1.5]], ['literal', [1, 0]]] } });
+  map.addLayer({ id: 'lift-casing', type: 'line', source: 'pistes', filter: isLift, layout: vis,
+    paint: { 'line-color': '#ffffff', 'line-opacity': 0.85, 'line-width': width(2) } });
+  map.addLayer({ id: 'lift-line', type: 'line', source: 'pistes', filter: isLift, layout: vis,
+    paint: { 'line-color': '#2a2f36', 'line-width': width(1) } });
+
+  const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, className: 'piste-pop', offset: 8 });
+  const html = (p) => {
+    if (p.kind === 'lift') {
+      const extra = [p.capacity && `${p.capacity.toLocaleString('en-GB')} people/h`, p.duration && `${Math.round(p.duration / 60)} min ride`].filter(Boolean).join(' · ');
+      return `<b>${esc(p.name || p.ref || 'Unnamed lift')}</b><br>${esc(liftLabel(p.liftType))}${p.occupancy ? `, ${p.occupancy}-seat` : ''}${p.bubble ? ', bubble' : ''}${extra ? `<br><span class="pd">${esc(extra)}</span>` : ''}`;
+    }
+    const d = difficultyOf(p.difficulty);
+    return `<i class="pdot" style="background:${d?.color ?? '#8a8f98'}"></i><b>${esc(p.name || p.ref || 'Unnamed run')}</b><br>${esc(d?.label ?? 'Run')}${p.difficulty === 'freeride' ? '' : ' run'}`;
+  };
+  const show = (e) => {
+    const f = e.features?.[0];
+    if (f) popup.setLngLat(e.lngLat).setHTML(html(f.properties)).addTo(map);
+  };
+  for (const id of ['run-line', 'lift-line', 'run-area']) {
+    map.on('click', id, show);
+    map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+  }
+  if (matchMedia('(hover: hover)').matches) {
+    map.on('mousemove', 'run-line', show);
+    map.on('mousemove', 'lift-line', show);
+    map.on('mouseleave', 'run-line', () => popup.remove());
+    map.on('mouseleave', 'lift-line', () => popup.remove());
+  }
+}
+
+/** Show or hide runs and lifts; returns the new state. */
+export function togglePistes(on = !pistesOn) {
+  pistesOn = on;
+  if (map) for (const id of PISTE_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  return pistesOn;
+}
 
 function webglOk() {
   try {
@@ -122,7 +185,13 @@ export async function renderMap(el, report, colors) {
         cooperativeGestures: narrow, // one finger scrolls the page on phones; two fingers move the map
       });
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
-      map.on('load', () => { orbit(); resolve(maplibregl); });
+      map.on('load', () => {
+        // Keep the credits behind the ⓘ button so they never sit on top of the legend.
+        el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+        orbit();
+        addPistes(maplibregl).catch(() => { /* the map still works without runs and lifts */ });
+        resolve(maplibregl);
+      });
     }));
   }
   const maplibregl = await mapPromise;

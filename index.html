@@ -54,7 +54,9 @@
   .hero-top h1 { margin: 0; font-size: clamp(24px, 4vw, 40px); letter-spacing: -0.02em; line-height: 1.05; }
   .hero-top .sub { color: var(--text-2); font-size: 13px; margin-top: 4px; }
   .hero-top .spacer { flex: 1; }
-  .hero-top button { pointer-events: auto; margin-right: 44px; }
+  .hero-top button { pointer-events: auto; }
+  .hero-top #refresh { margin-right: 44px; }
+  #pistes-toggle[aria-pressed="false"] { opacity: .55; }
   button.refresh {
     font: inherit; font-size: 14px; color: var(--text); background: rgba(18,24,32,.75); backdrop-filter: blur(6px);
     border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; cursor: pointer;
@@ -176,6 +178,22 @@
   th, td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
 
+  /* ---------- runs & lifts ---------- */
+  .piste-key { display: inline-flex; align-items: center; gap: 6px; }
+  .piste-key i { width: 12px; height: 4px; border-radius: 2px; display: inline-block; box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
+  .maplibregl-popup.piste-pop .maplibregl-popup-content { background: #eef2f6; color: #0b0f14; font-size: 12.5px; line-height: 1.4; padding: 7px 10px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  .maplibregl-popup.piste-pop .maplibregl-popup-tip { display: none; }
+  .piste-pop .pd { color: #5a6573; }
+  .piste-pop .pdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 0 1px #fff, 0 0 0 2px #0b0f14; }
+  .terrain { font-size: 12.5px; color: var(--text-2); }
+  .ter-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .ter-head b { color: var(--text); font-size: 14px; }
+  .ter-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+  .ter-bar span { display: block; height: 100%; }
+  .ter-bar span.black { box-shadow: inset 0 0 0 1px #5b6675; }
+  .ter-leg { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+  .ter-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 0; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+
   /* ---------- live ---------- */
   .live { display: grid; gap: 16px; }
   .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px; margin-bottom: 10px; }
@@ -208,6 +226,7 @@
         <div class="sub" id="updated">Loading…</div>
       </div>
       <div class="spacer"></div>
+      <button class="refresh" id="pistes-toggle" type="button" aria-pressed="true" title="Show or hide runs and lifts">⛷ Pistes</button>
       <button class="refresh" id="refresh" type="button">↻ Refresh</button>
     </div>
     <div id="legend"></div>
@@ -239,7 +258,9 @@
       early and late season they can be days apart. <strong>Forecast</strong>, model depths and freezing level:
       <a href="https://open-meteo.com" rel="noopener">Open-Meteo</a> (CC BY 4.0). Snowfall is fresh snow in cm, not water equivalent.
       The snow line on the map is estimated from those depths. 3D terrain: <a href="https://registry.opendata.aws/terrain-tiles/" rel="noopener">AWS Terrain Tiles</a>,
-      rendered with <a href="https://maplibre.org" rel="noopener">MapLibre</a>. Live map and webcams: <a href="https://www.windy.com" rel="noopener">Windy.com</a>.
+      rendered with <a href="https://maplibre.org" rel="noopener">MapLibre</a>. Runs and lifts:
+      <a href="https://openskimap.org" rel="noopener">OpenSkiMap</a>, © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> (ODbL) —
+      community-mapped, so a run's colour or route can occasionally differ from the resort's own map. Live map and webcams: <a href="https://www.windy.com" rel="noopener">Windy.com</a>.
     </footer>
   </div>
   <script type="module" src="/js/app.js"></script>
