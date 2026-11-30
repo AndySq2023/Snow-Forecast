@@ -63,7 +63,7 @@ api/snow.js       GET /api/snow → the report (CDN-cached 30 min; ?fresh=1 skip
 api/auto.js       GET /api/auto → the automatic sensors (CDN-cached 3h; /api/snow reads it)
 api/webcams.js    GET /api/webcams → one camera per resort (CDN-cached 4 min)
 lib/webcams.js    Windy Webcams API → picks the camera for each resort
-lib/resorts.js    the 4 resorts: station ids + forecast points (shared by server and page)
+lib/resorts.js    the 5 resorts: station ids + forecast points (shared by server and page)
 lib/nivo.js       Météo-France station CSV → latest reading + season history per station
 lib/hourly.js     Météo-France hourly Savoie file (~20 MB, streamed) → automatic sensors
 lib/openmeteo.js  Open-Meteo → past/next snowfall, depth, 6-hour blocks, daily series
