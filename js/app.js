@@ -20,11 +20,19 @@ function ago(h) {
 function card(r, i, report) {
   const m = r.measured, v = r.village, s = r.summit;
   let h = `<section class="card"><h3><i class="key" style="background:${SERIES[i]}"></i>${esc(r.name)}</h3>`;
-  if (m && m.depthCm !== null && !m.lastSeason) {
-    h += `<div class="hero${m.stale ? ' dim' : ''}"><div class="big">${m.depthCm}<small>cm</small></div>` +
-      `<div class="what">measured at ${m.altitude}m${m.depthHigherCm != null ? `<br><strong>${m.depthHigherCm}cm</strong> higher up` : ''}</div></div>` +
-      `<div class="obs">Patrol reading ${esc(fmtWhen.format(new Date(m.observedAt)))} · ${ago(m.ageHours)}` +
-      `${m.stale ? '<span class="tag">⚠ Old reading</span>' : ''}</div>`;
+  const hl = r.headline;
+  const patrolLine = m && !m.lastSeason && m.depthCm != null
+    ? `<div class="obs">${hl?.kind === 'model' ? `Last patrol reading <b>${m.depthCm}cm</b> at ${m.altitude}m · ` : 'Patrol reading '}` +
+      `${esc(fmtWhen.format(new Date(m.observedAt)))} · ${ago(m.ageHours)}${m.stale ? '<span class="tag">⚠ Old reading</span>' : ''}</div>`
+    : '';
+  if (hl?.kind === 'model') {
+    // Patrol reading too old: lead with the hourly model, top then village, clearly labelled.
+    h += `<div class="hero"><div class="big"><span class="approx">≈</span>${hl.depthCm}<small>cm</small></div>` +
+      `<div class="what">at the top, ${hl.elevation}m${hl.villageCm != null ? `<br><strong>≈${hl.villageCm}cm</strong> in the village, ${hl.villageElevation}m` : ''}` +
+      `<br><span class="model-tag">model · updated hourly</span></div></div>` + patrolLine;
+  } else if (hl) {
+    h += `<div class="hero${hl.kind === 'stale' ? ' dim' : ''}"><div class="big">${m.depthCm}<small>cm</small></div>` +
+      `<div class="what">measured at ${m.altitude}m${m.depthHigherCm != null ? `<br><strong>${m.depthHigherCm}cm</strong> higher up` : ''}</div></div>` + patrolLine;
   } else {
     h += `<div class="hero dim"><div class="big">–</div><div class="what">No patrol reading yet this season</div></div>` +
       (m?.lastSeason && m.depthCm != null ? `<div class="obs">Last reading: ${m.depthCm}cm on ${esc(fmtWhen.format(new Date(m.observedAt)))}</div>` : '');

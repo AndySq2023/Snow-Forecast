@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { summariseLocation, forecastUrl } from '../lib/openmeteo.js';
-import { buildReport, estimateSnowLine } from '../lib/snow.js';
+import { buildReport, estimateSnowLine, headlineFor } from '../lib/snow.js';
 import { RESORTS, FORECAST_POINTS } from '../lib/resorts.js';
 
 // A synthetic Open-Meteo location in its documented shape: local wall-clock
@@ -100,4 +100,27 @@ test('the report carries a snow line from trusted depths only', () => {
   // Stale station says 80cm at 1800m; the model has no snow anywhere → no snow line.
   const r = buildReport({ stations: { 7893: station({ observedAt: '2026-11-01T07:00:00Z' }) }, forecast: forecastFor(0), nowMs: NOW });
   assert.equal(r.snowLineM, null);
+});
+
+test('headline: a recent patrol reading leads', () => {
+  const h = headlineFor({ depthCm: 70, altitude: 1780, stale: false, lastSeason: false }, { depthCm: 17, elevation: 1850 }, { depthCm: 104, elevation: 2738, label: 'La Saulire' });
+  assert.deepEqual(h, { kind: 'measured', depthCm: 70, elevation: 1780 });
+});
+
+test('headline: an old reading gives way to the model at the top, village alongside', () => {
+  const h = headlineFor({ depthCm: 70, altitude: 1780, stale: true, lastSeason: false }, { depthCm: 17, elevation: 1850 }, { depthCm: 104, elevation: 2738, label: 'La Saulire' });
+  assert.deepEqual(h, { kind: 'model', depthCm: 104, elevation: 2738, label: 'La Saulire', villageCm: 17, villageElevation: 1850 });
+});
+
+test('headline: no forecast keeps the old reading (marked stale); nothing at all is null', () => {
+  assert.equal(headlineFor({ depthCm: 70, altitude: 1780, stale: true, lastSeason: false }, null, null).kind, 'stale');
+  assert.equal(headlineFor({ depthCm: 105, altitude: 2283, stale: true, lastSeason: true }, null, null), null);
+  assert.equal(headlineFor(null, null, null), null);
+});
+
+test('the report carries a headline per resort', () => {
+  const r = buildReport({ stations: { 7893: station({ observedAt: '2026-11-19T07:00:00Z' }) }, forecast: forecastFor(0.9), nowMs: NOW });
+  const c = r.resorts.find((x) => x.id === 'courchevel');
+  assert.equal(c.headline.kind, 'model');
+  assert.equal(c.headline.depthCm, 90);
 });

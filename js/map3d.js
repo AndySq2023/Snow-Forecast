@@ -77,13 +77,15 @@ function style(snowLineM) {
 function pin(r, resort, color) {
   const el = document.createElement('div');
   el.className = 'pin';
-  const m = r.measured;
-  const measured = m && !m.lastSeason && m.depthCm != null;
-  const depth = measured ? m.depthCm : r.village?.depthCm;
+  const m = r.measured, hl = r.headline;
+  // Same rule as the cards (lib/snow.js headlineFor): fresh patrol reading, else the model at the top.
+  const measured = hl && hl.kind !== 'model';
+  const depth = hl?.depthCm;
   const coming = r.summit?.next72Cm;
   el.innerHTML = `<div class="pin-card" style="--c:${color}"><b>${resort.name}</b>` +
     `<span class="pin-d">${depth == null ? '–' : (measured ? '' : '≈') + depth + '<small>cm</small>'}</span>` +
-    (measured && m.stale ? `<span class="pin-f old">${Math.round(m.ageHours / 24)}d old</span>` : '') +
+    (hl?.kind === 'model' ? '<span class="pin-f">top · model</span>' : '') +
+    (hl?.kind === 'stale' ? `<span class="pin-f old">${Math.round(m.ageHours / 24)}d old</span>` : '') +
     (coming ? `<span class="pin-f">+${coming}cm in 72h</span>` : '') + `</div><div class="pin-stem"></div><div class="pin-dot" style="background:${color}"></div>`;
   return el;
 }
