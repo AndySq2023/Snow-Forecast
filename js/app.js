@@ -47,8 +47,8 @@ function card(r, i, report) {
   }
   h += `<div class="stats">` +
     `<div class="stat"><div class="k">New 24h</div><div class="v">${cmv(r.fresh?.cm)}</div><div class="n">${r.fresh ? r.fresh.source : 'no data'}</div></div>` +
-    `<div class="stat"><div class="k">Next 24h</div><div class="v">${cmv(s?.next24Cm)}</div><div class="n">${s ? `at the top · village ${v.next24Cm ?? '–'}cm` : 'no forecast'}</div></div>` +
-    `<div class="stat"><div class="k">Next 72h</div><div class="v">${cmv(s?.next72Cm)}</div><div class="n">${s ? `at the top · village ${v.next72Cm ?? '–'}cm` : 'no forecast'}</div></div>` +
+    `<div class="stat"><div class="k">Next 24h</div><div class="v">${cmv(s?.next24Cm)}</div><div class="n">${s ? `top<span class="nv"> · village ${v.next24Cm ?? '–'}cm</span>` : 'no forecast'}</div></div>` +
+    `<div class="stat"><div class="k">Next 72h</div><div class="v">${cmv(s?.next72Cm)}</div><div class="n">${s ? `top<span class="nv"> · village ${v.next72Cm ?? '–'}cm</span>` : 'no forecast'}</div></div>` +
     `</div>`;
   h += `<div class="terrain" data-resort="${r.id}"></div>`;
   if (v || r.auto || (m && !m.lastSeason)) h += profile(r, report.snowLineM, SERIES[i]);

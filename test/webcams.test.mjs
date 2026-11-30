@@ -61,3 +61,11 @@ test('the request covers Les 3 Vallées and asks for every part the page uses', 
     assert.ok(r.village.lat < n && r.village.lat > s && r.village.lon < e && r.village.lon > w, r.id);
   }
 });
+
+test('a runway camera is skipped by its title even when it is tagged "mountain"', () => {
+  const runway = { ...cam(1, 'courchevel', { cats: ['meteo', 'mountain'] }), title: 'Courchevel › North-west: Airport - Runway 04' };
+  const altiport = { ...cam(2, 'meribel', { cats: ['mountain'] }), title: 'Les Allues: Altiport Méribel LFKX' };
+  const out = pickWebcams([runway, altiport, cam(3, 'courchevel'), cam(4, 'meribel')], RESORTS, NOW);
+  assert.equal(out.courchevel.id, 3);
+  assert.equal(out.meribel.id, 4);
+});

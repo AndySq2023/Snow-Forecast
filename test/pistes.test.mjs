@@ -38,8 +38,8 @@ test('the committed extract covers every resort with plausible totals', () => {
   assert.match(data.license, /ODbL/);
   const s = pisteStats(data);
   for (const r of RESORTS) {
-    assert.ok(s[r.id]?.km > 60, `${r.id}: ${s[r.id]?.km} km`);
-    assert.ok(s[r.id]?.lifts > 15, `${r.id}: ${s[r.id]?.lifts} lifts`);
+    assert.ok(s[r.id]?.km > 40, `${r.id}: ${s[r.id]?.km} km`);
+    assert.ok(s[r.id]?.lifts > 12, `${r.id}: ${s[r.id]?.lifts} lifts`);
   }
   for (const f of data.features) assert.ok(['run', 'lift'].includes(f.properties.kind));
 });

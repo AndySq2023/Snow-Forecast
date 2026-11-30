@@ -2,7 +2,7 @@
   "name": "snow-forecast",
   "private": true,
   "type": "module",
-  "description": "Live snow depths, snow line and snowfall forecast for Les 3 Vallées (Courchevel, Méribel, Les Menuires, Val Thorens).",
+  "description": "Live snow depths, snow line and snowfall forecast for Les 3 Vallées (Courchevel, Méribel, Méribel-Mottaret, Les Menuires, Val Thorens).",
   "engines": {
     "node": ">=20"
   },

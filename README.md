@@ -1,6 +1,6 @@
 # ❄️ Les 3 Vallées snow
 
-A passive snow dashboard for **Courchevel, Méribel, Les Menuires and Val Thorens**: open it when you
+A passive snow dashboard for **Courchevel, Méribel, Méribel-Mottaret, Les Menuires and Val Thorens**: open it when you
 want to know how much snow there is and when more is coming. No accounts, no notifications.
 
 ## What's on the page

@@ -13,12 +13,16 @@ import { writeFile } from 'node:fs/promises';
 
 const BASE = 'https://tiles.openskimap.org/geojson';
 const SKI_AREA = '68b126bc3175516c9263aed7635d14e37ff360dc'; // "Les Trois Vallées"
+import { RESORTS } from '../lib/resorts.js';
+
 // OpenSkiMap's sub-area names → this site's resort ids (lib/resorts.js). Orelle is
-// reached from Val Thorens, so it counts there.
+// reached from Val Thorens, so it counts there. OpenSkiMap has one "Méribel" area
+// for both villages; each of its runs and lifts goes to the nearer village.
 const AREA_TO_RESORT = {
-  Courchevel: 'courchevel', 'Méribel': 'meribel', 'Les Ménuires': 'menuires', 'Les Menuires': 'menuires',
+  Courchevel: 'courchevel', 'Méribel': ['meribel', 'mottaret'], 'Les Ménuires': 'menuires', 'Les Menuires': 'menuires',
   'Val Thorens': 'valthorens', 'Val Thorens - Orelle': 'valthorens', Orelle: 'valthorens',
 };
+const village = Object.fromEntries(RESORTS.map((r) => [r.id, r.village]));
 const OUT = new URL('../data/pistes.json', import.meta.url);
 
 async function* features(file) {
@@ -53,7 +57,15 @@ function geometry(g) {
 }
 // Which resort a run or lift belongs to (OpenSkiMap lists the sub-area as well as 3 Vallées).
 const areaOf = (p) => (p.skiAreas ?? []).map((s) => s.properties?.name).find((n) => n && n !== 'Les Trois Vallées') ?? null;
-const resortOf = (p) => AREA_TO_RESORT[areaOf(p)] ?? null;
+function resortOf(p, geom) {
+  const r = AREA_TO_RESORT[areaOf(p)] ?? null;
+  if (!Array.isArray(r)) return r;
+  // midpoint of the feature, then the nearer village (flat distance is fine at this scale)
+  const pts = geom.type === 'Polygon' ? geom.coordinates[0] : geom.coordinates;
+  const [x, y] = pts[Math.floor(pts.length / 2)];
+  const d = (id) => Math.hypot((x - village[id].lon) * Math.cos(y * Math.PI / 180), y - village[id].lat);
+  return r.reduce((a, b) => (d(b) < d(a) ? b : a));
+}
 
 const out = [];
 const counts = { runs: 0, lifts: 0 };
@@ -63,7 +75,7 @@ for await (const f of features('runs.geojson')) {
   const geometryOut = geometry(f.geometry);
   if (!geometryOut) continue;
   out.push({ type: 'Feature', geometry: geometryOut, properties: {
-    kind: 'run', name: p.name ?? null, ref: p.ref ?? null, difficulty: p.difficulty ?? 'unknown', resort: resortOf(p),
+    kind: 'run', name: p.name ?? null, ref: p.ref ?? null, difficulty: p.difficulty ?? 'unknown', resort: resortOf(p, geometryOut),
   } });
   counts.runs++;
 }
@@ -73,7 +85,7 @@ for await (const f of features('lifts.geojson')) {
   const geometryOut = geometry(f.geometry);
   if (!geometryOut) continue;
   out.push({ type: 'Feature', geometry: geometryOut, properties: {
-    kind: 'lift', name: p.name ?? null, ref: p.ref ?? null, liftType: p.liftType ?? null, resort: resortOf(p),
+    kind: 'lift', name: p.name ?? null, ref: p.ref ?? null, liftType: p.liftType ?? null, resort: resortOf(p, geometryOut),
     capacity: p.capacity ?? null, occupancy: p.occupancy ?? null, duration: p.duration ?? null, bubble: p.bubble ?? null,
   } });
   counts.lifts++;

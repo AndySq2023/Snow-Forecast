@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>3 Vallées Snow</title>
-<meta name="description" content="Live snow depths, snow line and snowfall forecast for Courchevel, Méribel, Les Menuires and Val Thorens, in 3D.">
+<meta name="description" content="Live snow depths, snow line and snowfall forecast for Courchevel, Méribel, Méribel-Mottaret, Les Menuires and Val Thorens, in 3D.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0f14">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,8 +26,9 @@
     --grid: #233041;
     --s1: #3987e5; /* Courchevel  — blue   */
     --s2: #d95926; /* Méribel     — orange */
-    --s3: #199e70; /* Les Menuires — aqua  */
-    --s4: #c98500; /* Val Thorens — yellow */
+    --s3: #199e70; /* Méribel-Mottaret — aqua */
+    --s4: #c98500; /* Les Menuires — yellow */
+    --s5: #d55181; /* Val Thorens — magenta */
     --heat-0: #17202b;
     --warn: #fab219;
     --radius: 16px;
@@ -107,7 +108,20 @@
   .banner { margin-top: 16px; background: #3a1c1c; color: #ffb4b4; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
   h2 { font-size: 20px; margin: 36px 0 4px; letter-spacing: -0.01em; }
   .lede { color: var(--text-2); margin: 0 0 14px; font-size: 14px; }
-  .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); margin-top: 20px; }
+  .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr)); margin-top: 20px; }
+  .card { container-type: inline-size; }
+  /* five resorts across a laptop screen: tighten the inside of a narrow card */
+  @container (max-width: 250px) {
+    .card .hero .big { font-size: 38px; }
+    /* stats as rows: label · note · value */
+    .card .stats { grid-template-columns: 1fr; gap: 4px; }
+    .card .stat { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 8px; padding: 5px 9px; }
+    .card .stat .k { grid-column: 1; grid-row: 1; }
+    .card .stat .n { grid-column: 2; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card .stat .v { grid-column: 3; grid-row: 1; font-size: 17px; }
+    .card .stat .nv { display: none; } /* village snowfall is in the heatmap below */
+    .card .ter-leg { gap: 2px 8px; font-size: 11px; }
+  }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .card h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
   .key { width: 10px; height: 10px; border-radius: 3px; flex: none; }

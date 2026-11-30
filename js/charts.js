@@ -1,7 +1,7 @@
 // SVG charts, no library. Colours come from CSS tokens in index.html so the
 // charts and the page always agree.
 
-export const SERIES = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)']; // fixed order = resort order
+export const SERIES = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)']; // fixed order = resort order
 
 const NS = 'http://www.w3.org/2000/svg';
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,7 +52,7 @@ export function heatmap(container, report) {
     return;
   }
   const blocks = rows[0].point.blocks;
-  const cell = 22, gap = 2, labelW = 180, headH = 34, rowGap = (k) => (k % 2 === 0 && k ? 10 : 0);
+  const cell = 22, gap = 2, labelW = 205, headH = 34, rowGap = (k) => (k % 2 === 0 && k ? 10 : 0);
   let y = headH;
   const rowY = rows.map((_, k) => (y += (k ? cell + gap : 0) + rowGap(k)));
   const W = labelW + blocks.length * (cell + gap), H = rowY.at(-1) + cell + 4;
@@ -199,10 +199,10 @@ export function profile(r, snowLineM, color) {
   const pts = [];
   const a = r.auto, val = r.valley;
   // x is the dot's place along the stylised ridge (0–220, scaled below)
-  if (val && val.depthCm != null) pts.push({ x: 12, elev: val.altitude, cm: val.depthCm, label: 'Valley sensor', src: val.stale ? 'old reading' : 'measured hourly' });
+  if (val && val.depthCm != null) pts.push({ x: 12, elev: val.altitude, cm: val.depthCm, label: 'Valley', src: val.stale ? 'old reading' : 'measured hourly' });
   if (v) pts.push({ x: 70, elev: v.elevation, cm: v.depthCm, label: `${v.label}`, src: 'model' });
   if (m && m.depthCm != null && !m.lastSeason) pts.push({ x: 52, elev: m.altitude, cm: m.depthCm, label: 'Patrol station', src: m.stale ? 'old reading' : 'measured' });
-  if (a && a.depthCm != null) pts.push({ x: 88, elev: a.altitude, cm: a.depthCm, label: 'Automatic sensor', src: a.stale ? 'old reading' : 'measured hourly' });
+  if (a && a.depthCm != null) pts.push({ x: 88, elev: a.altitude, cm: a.depthCm, label: 'Sensor', src: a.stale ? 'old reading' : 'measured hourly' });
   if (s) pts.push({ x: 200, elev: s.elevation, cm: s.depthCm, label: s.label, src: 'model' });
   const lo = Math.min(...pts.map((p) => p.elev)) - 350, hi = Math.max(...pts.map((p) => p.elev)) + 150;
   const W = 300, H = 110, k = W / 220, Y = (e) => H - ((e - lo) / (hi - lo)) * H;
@@ -227,6 +227,6 @@ export function profile(r, snowLineM, color) {
   svg += '</svg>';
   const list = [...pts].sort((a, b) => b.elev - a.elev).map((p) =>
     `<li><span class="pe">${p.elev}m</span><span class="pl">${esc(p.label)}</span><span class="pv">${p.cm == null ? '–' : p.cm + ' cm'}<small>${esc(p.src)}</small></span></li>`).join('');
-  const higher = m && !m.lastSeason && m.depthHigherCm != null ? `<li class="hu"><span class="pe">higher</span><span class="pl">Patrol estimate</span><span class="pv">${m.depthHigherCm} cm<small>${m.stale ? 'old reading' : 'measured'}</small></span></li>` : '';
+  const higher = m && !m.lastSeason && m.depthHigherCm != null ? `<li class="hu"><span class="pe">higher</span><span class="pl">Patrol est.</span><span class="pv">${m.depthHigherCm} cm<small>${m.stale ? 'old reading' : 'measured'}</small></span></li>` : '';
   return `<div class="profile">${svg}<ul>${higher}${list}</ul></div>`;
 }

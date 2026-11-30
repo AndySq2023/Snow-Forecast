@@ -137,6 +137,10 @@ function style(snowLineM) {
   };
 }
 
+// Méribel and Mottaret are 3 km apart, so from most angles their labels would sit on
+// top of each other: Méribel's stands on a taller stem.
+const STEM_PX = { meribel: 62 };
+
 function pin(r, resort, color) {
   const el = document.createElement('div');
   el.className = 'pin';
@@ -149,7 +153,7 @@ function pin(r, resort, color) {
     `<span class="pin-d">${depth == null ? '–' : (measured ? '' : '≈') + depth + '<small>cm</small>'}</span>` +
     (hl?.kind === 'model' ? '<span class="pin-f">top · model</span>' : '') +
     (hl?.kind === 'stale' ? `<span class="pin-f old">${Math.round(m.ageHours / 24)}d old</span>` : '') +
-    (coming ? `<span class="pin-f">+${coming}cm in 72h</span>` : '') + `</div><div class="pin-stem"></div><div class="pin-dot" style="background:${color}"></div>`;
+    (coming ? `<span class="pin-f">+${coming}cm in 72h</span>` : '') + `</div><div class="pin-stem"${STEM_PX[r.id] ? ` style="height:${STEM_PX[r.id]}px"` : ''}></div><div class="pin-dot" style="background:${color}"></div>`;
   return el;
 }
 
