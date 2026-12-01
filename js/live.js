@@ -49,7 +49,7 @@ function ago(iso) {
 
 function tile(resort, cam, color) {
   if (!cam) {
-    return `<figure class="cam empty"><div class="cam-ph">No live camera found near ${esc(resort.name)}</div>` +
+    return `<figure class="cam empty"><div class="cam-ph">No camera near ${esc(resort.name)}</div>` +
       `<figcaption><i class="key" style="background:${color}"></i><b>${esc(resort.name)}</b></figcaption></figure>`;
   }
   // Shown at its own size or smaller, never stretched (Windy's terms); linked to windy.com.
@@ -58,7 +58,7 @@ function tile(resort, cam, color) {
     `<img src="${esc(cam.image.url)}" alt="${esc(cam.title)}" loading="lazy"${w ? ` width="${w}" height="${h}" style="max-width:${w}px"` : ''}></a>` +
     `<figcaption><i class="key" style="background:${color}"></i><b>${esc(resort.name)}</b>` +
     `<span class="dim">${esc(cam.title)}${cam.updatedAt ? ` · ${esc(ago(cam.updatedAt))}` : ''}</span>` +
-    (cam.timelapse ? ` <a class="tl" href="${esc(cam.timelapse)}" target="_blank" rel="noopener">▶ today's timelapse</a>` : '') +
+    (cam.timelapse ? ` <a class="tl" href="${esc(cam.timelapse)}" target="_blank" rel="noopener">Timelapse</a>` : '') +
     `</figcaption></figure>`;
 }
 
@@ -71,7 +71,7 @@ export function initWebcams(root, colors) {
       const r = await fetch('/api/webcams');
       const j = await r.json();
       if (!j.configured) {
-        root.innerHTML = '<p class="empty">Live webcams appear here once a free Windy Webcams key is added (<code>WINDY_WEBCAMS_KEY</code> — see the README).</p>';
+        root.innerHTML = '<p class="empty">Webcams need <code>WINDY_WEBCAMS_KEY</code> (see the README).</p>';
         return;
       }
       if (j.error) throw new Error(j.error);
@@ -79,7 +79,7 @@ export function initWebcams(root, colors) {
         `<p class="courtesy">Webcams provided by <a href="https://www.windy.com/" target="_blank" rel="noopener">windy.com</a> &mdash; ` +
         `<a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener">add a webcam</a></p>`;
     } catch (e) {
-      root.innerHTML = `<p class="empty">Webcams unavailable right now: ${esc(e.message)}</p>`;
+      root.innerHTML = `<p class="empty">Webcams unavailable: ${esc(e.message)}</p>`;
     } finally {
       loading = false;
     }

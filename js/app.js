@@ -22,28 +22,25 @@ function card(r, i, report) {
   const m = r.measured, v = r.village, s = r.summit;
   let h = `<section class="card"><h3><i class="key" style="background:${SERIES[i]}"></i>${esc(r.name)}</h3>`;
   const hl = r.headline;
-  const patrolLine = m && !m.lastSeason && m.depthCm != null
-    ? `<div class="obs">${hl?.kind === 'model' ? `Last patrol reading <b>${m.depthCm}cm</b> at ${m.altitude}m · ` : 'Patrol reading '}` +
-      `${esc(fmtWhen.format(new Date(m.observedAt)))} · ${ago(m.ageHours)}${m.stale ? '<span class="tag">⚠ Old reading</span>' : ''}</div>`
-    : '';
+  // Age of a reading, exact time on hover; amber once it's stale.
+  const age = (x) => `<span class="${x.stale ? 'old' : ''}" title="${esc(fmtWhen.format(new Date(x.observedAt)))}">${ago(x.ageHours)}</span>`;
+  const patrol = m && !m.lastSeason && m.depthCm != null ? m : null;
+  const patrolLine = patrol ? `<div class="obs">Patrol: ${patrol.depthCm}cm at ${patrol.altitude}m, ${age(patrol)}</div>` : '';
   if (hl?.kind === 'model') {
-    // Patrol reading too old: lead with the hourly model, top then village, clearly labelled.
+    // No recent measurement: the hourly model at the top (village depth is in the profile below).
     h += `<div class="hero"><div class="big"><span class="approx">≈</span>${hl.depthCm}<small>cm</small></div>` +
-      `<div class="what">at the top, ${hl.elevation}m${hl.villageCm != null ? `<br><strong>≈${hl.villageCm}cm</strong> in the village, ${hl.villageElevation}m` : ''}` +
-      `<br><span class="model-tag">model · updated hourly</span></div></div>` + patrolLine;
+      `<div class="what">top, ${hl.elevation}m<br><span class="src">model</span></div></div>` + patrolLine;
   } else if (hl?.source === 'automatic') {
-    // Val Thorens: Météo-France's automatic sensor, hourly, published each morning.
     const a = r.auto;
     h += `<div class="hero"><div class="big">${a.depthCm}<small>cm</small></div>` +
-      `<div class="what">measured at ${a.altitude}m<br><span class="model-tag">automatic sensor · hourly</span></div></div>` +
-      `<div class="obs">Sensor reading ${esc(fmtWhen.format(new Date(a.observedAt)))} · ${ago(a.ageHours)} · published daily</div>` +
-      (m && !m.lastSeason && m.depthCm != null ? patrolLine.replace('Patrol reading ', `Patrol reading <b>${m.depthCm}cm</b> at ${m.altitude}m · `) : '');
+      `<div class="what">sensor, ${a.altitude}m<br>${age(a)}</div></div>` + patrolLine;
   } else if (hl) {
     h += `<div class="hero${hl.kind === 'stale' ? ' dim' : ''}"><div class="big">${m.depthCm}<small>cm</small></div>` +
-      `<div class="what">measured at ${m.altitude}m${m.depthHigherCm != null ? `<br><strong>${m.depthHigherCm}cm</strong> higher up` : ''}</div></div>` + patrolLine;
+      `<div class="what">patrol, ${m.altitude}m<br>${age(m)}</div></div>` +
+      (m.depthCm != null && m.depthHigherCm != null ? `<div class="obs">${m.depthHigherCm}cm higher up</div>` : '');
   } else {
-    h += `<div class="hero dim"><div class="big">–</div><div class="what">No patrol reading yet this season</div></div>` +
-      (m?.lastSeason && m.depthCm != null ? `<div class="obs">Last reading: ${m.depthCm}cm on ${esc(fmtWhen.format(new Date(m.observedAt)))}</div>` : '');
+    h += `<div class="hero dim"><div class="big">–</div><div class="what">No reading this season</div></div>` +
+      (m?.lastSeason && m.depthCm != null ? `<div class="obs">Last: ${m.depthCm}cm, ${esc(new Date(m.observedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</div>` : '');
   }
   h += `<div class="stats">` +
     `<div class="stat"><div class="k">New 24h</div><div class="v">${cmv(r.fresh?.cm)}</div><div class="n">${r.fresh ? r.fresh.source : 'no data'}</div></div>` +
@@ -64,9 +61,9 @@ function heroLegend(report) {
   const fls = report.resorts.map((r) => r.village?.freezingLevelM).filter((x) => x != null);
   const fl = fls.length ? Math.round(fls.reduce((a, b) => a + b, 0) / fls.length / 50) * 50 : null;
   const now = snowingNow(report);
-  return `<span class="lg"><i class="sw-snow"></i>${report.snowLineM != null ? `Snow cover above ≈${report.snowLineM.toLocaleString('en-GB')}m <span class="dim">(estimated)</span>` : report.snowLineKnown ? 'No snow cover yet' : 'Snow line unknown <span class="dim">(no recent data)</span>'}</span>` +
-    (fl != null ? `<span class="lg">🌡 Freezing level ${fl.toLocaleString('en-GB')}m</span>` : '') +
-    (now >= 0.3 ? `<span class="lg">❄️ Snowing now · ${now}cm/6h at the top</span>` : '');
+  return `<span class="lg"><i class="sw-snow"></i>${report.snowLineM != null ? `Snow above ≈${report.snowLineM.toLocaleString('en-GB')}m` : report.snowLineKnown ? 'No snow cover' : 'Snow line unknown'}</span>` +
+    (fl != null ? `<span class="lg">Freezing level ${fl.toLocaleString('en-GB')}m</span>` : '') +
+    (now >= 0.3 ? `<span class="lg">Snowing: ${now}cm/6h at the top</span>` : '');
 }
 
 /** Runs and lifts per resort (from OpenSkiMap): km by difficulty as a bar, and the lift count. */
@@ -85,13 +82,13 @@ async function fillTerrain() {
   });
 }
 
-const PISTE_KEY = `<span class="lg piste-key">${DIFFICULTY.slice(0, 4).map((d) => `<i style="background:${d.color}"></i>`).join('')}runs · <i style="background:#2a2f36"></i>lifts <span class="dim">· tap one for its name</span></span>`;
+const PISTE_KEY = `<span class="lg piste-key">${DIFFICULTY.slice(0, 4).map((d) => `<i style="background:${d.color}"></i>`).join('')}runs · <i style="background:#2a2f36"></i>lifts</span>`;
 
 let mapFailed = false;
 function render(report) {
   $('updated').textContent = `Updated ${fmtTime.format(new Date(report.generatedAt))}`;
   $('banners').innerHTML = (report.errors || []).map((e) =>
-    `<div class="banner">⚠ ${e.source === 'forecast' ? 'Forecast unavailable' : 'Patrol readings unavailable'}: ${esc(e.message)}</div>`).join('');
+    `<div class="banner">${{ forecast: 'Forecast', stations: 'Patrol readings', auto: 'Sensor readings' }[e.source] ?? 'Data'} unavailable: ${esc(e.message)}</div>`).join('');
   $('legend').innerHTML = heroLegend(report) + (mapFailed ? '' : PISTE_KEY);
   $('cards').innerHTML = report.resorts.map((r, i) => card(r, i, report)).join('');
   fillTerrain();
@@ -118,7 +115,7 @@ async function load(fresh) {
     render(j);
     try { localStorage.setItem('snow:last', JSON.stringify(j)); } catch {}
   } catch (e) {
-    $('banners').innerHTML = `<div class="banner">⚠ Couldn’t load the snow report: ${esc(e.message)}</div>`;
+    $('banners').innerHTML = `<div class="banner">Couldn’t load the snow report: ${esc(e.message)}</div>`;
   } finally {
     loading = false;
     $('refresh').disabled = false;

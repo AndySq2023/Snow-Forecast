@@ -137,7 +137,7 @@ export function seasonChart(container, report) {
   const t0 = wall(allDates[0]).getTime(), t1 = Math.max(wall(allDates.at(-1)).getTime(), t0 + 7 * 864e5);
   const maxD = Math.max(20, ...series.flatMap((s) => s.pts.map((p) => p.depthCm)));
   const yMax = Math.ceil(maxD / (maxD > 100 ? 50 : 10)) * (maxD > 100 ? 50 : 10);
-  const W = 900, H = 300, L = 44, R = 110, T = 14, B = 28;
+  const W = 900, H = 300, L = 44, R = 150, T = 14, B = 28;
   const X = (d) => L + ((wall(d).getTime() - t0) / (t1 - t0)) * (W - L - R);
   const Y = (v) => T + (1 - v / yMax) * (H - T - B);
 
@@ -168,7 +168,7 @@ export function seasonChart(container, report) {
   svg += `<rect class="hitzone" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
 
   container.innerHTML = `<div class="legend">${series.map((s) => `<span class="sw"><i class="line" style="background:${SERIES[s.i]}"></i>${esc(s.r.name)}</span>`).join('')}` +
-    `<span class="lt">· depth in cm</span>` + (missing.length ? `<span class="lt">· no readings yet: ${esc(missing.join(', '))}</span>` : '') + `</div><div class="plot">${svg}</div>` +
+    `<span class="lt">· depth in cm</span>` + (missing.length ? `<span class="lt">· no readings: ${esc(missing.join(', '))}</span>` : '') + `</div><div class="plot">${svg}</div>` +
     `<details><summary>Show as table</summary><div class="scroll"><table><thead><tr><th>Date</th>${series.map((s) => `<th>${esc(s.r.name)}</th>`).join('')}</tr></thead><tbody>` +
     [...new Set(allDates)].map((d) => `<tr><td>${esc(fmtDate.format(wall(d)))}</td>${series.map((s) => `<td>${s.pts.find((p) => p.date === d)?.depthCm ?? ''}</td>`).join('')}</tr>`).join('') +
     `</tbody></table></div></details>`;

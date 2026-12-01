@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickWebcams, slim, webcamsUrl } from '../lib/webcams.js';
+import { pickWebcams, slim, webcamsUrl, cleanTitle } from '../lib/webcams.js';
 import { RESORTS } from '../lib/resorts.js';
 
 const NOW = Date.parse('2026-11-24T17:00:00Z');
@@ -68,4 +68,12 @@ test('a runway camera is skipped by its title even when it is tagged "mountain"'
   const out = pickWebcams([runway, altiport, cam(3, 'courchevel'), cam(4, 'meribel')], RESORTS, NOW);
   assert.equal(out.courchevel.id, 3);
   assert.equal(out.meribel.id, 4);
+});
+
+test('webcam titles lose Windy’s region boilerplate', () => {
+  assert.equal(cleanTitle('Val Thorens: Auvergne-Rhône-Alpes, France'), 'Val Thorens');
+  assert.equal(cleanTitle('Les Allues: Méribel-Mottaret Centre (1750m)'), 'Méribel-Mottaret Centre (1750m)');
+  assert.equal(cleanTitle('Courchevel › South'), 'Courchevel › South');
+  assert.equal(cleanTitle('Les Ménuires: Les Menuires'), 'Les Menuires');
+  assert.equal(cleanTitle('Auvergne-Rhône-Alpes, France'), 'Auvergne-Rhône-Alpes, France'); // nothing left → keep
 });
