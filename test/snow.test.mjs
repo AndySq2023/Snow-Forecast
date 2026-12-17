@@ -150,3 +150,13 @@ test('the report attaches the Val Thorens sensor and the valley sensor, and uses
   // bare at 1443m, 69cm at 2277m → halfway
   assert.equal(r.snowLineM, 1850);
 });
+
+test('Méribel shows Mottaret’s patrol reading, labelled as Mottaret’s', () => {
+  const r = buildReport({ stations: { 7892: station({ altitude: 1700, depthCm: 38 }) }, forecast: null, nowMs: NOW });
+  const meribel = r.resorts.find((x) => x.id === 'meribel');
+  const mottaret = r.resorts.find((x) => x.id === 'mottaret');
+  assert.equal(meribel.headline.kind, 'measured');
+  assert.equal(meribel.headline.depthCm, 38);
+  assert.equal(meribel.stationName, 'Mottaret');
+  assert.equal(mottaret.stationName, null);
+});

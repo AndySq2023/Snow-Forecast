@@ -25,7 +25,8 @@ function card(r, i, report) {
   // Age of a reading, exact time on hover; amber once it's stale.
   const age = (x) => `<span class="${x.stale ? 'old' : ''}" title="${esc(fmtWhen.format(new Date(x.observedAt)))}">${ago(x.ageHours)}</span>`;
   const patrol = m && !m.lastSeason && m.depthCm != null ? m : null;
-  const patrolLine = patrol ? `<div class="obs">Patrol: ${patrol.depthCm}cm at ${patrol.altitude}m, ${age(patrol)}</div>` : '';
+  const at = r.stationName ? ` at ${esc(r.stationName)}` : ''; // borrowed station (Méribel → Mottaret)
+  const patrolLine = patrol ? `<div class="obs">Patrol${at}: ${patrol.depthCm}cm at ${patrol.altitude}m, ${age(patrol)}</div>` : '';
   if (hl?.kind === 'model') {
     // No recent measurement: the hourly model at the top (village depth is in the profile below).
     h += `<div class="hero"><div class="big"><span class="approx">≈</span>${hl.depthCm}<small>cm</small></div>` +
@@ -36,7 +37,7 @@ function card(r, i, report) {
       `<div class="what">sensor, ${a.altitude}m<br>${age(a)}</div></div>` + patrolLine;
   } else if (hl) {
     h += `<div class="hero${hl.kind === 'stale' ? ' dim' : ''}"><div class="big">${m.depthCm}<small>cm</small></div>` +
-      `<div class="what">patrol, ${m.altitude}m<br>${age(m)}</div></div>` +
+      `<div class="what">patrol${at}, ${m.altitude}m<br>${age(m)}</div></div>` +
       (m.depthCm != null && m.depthHigherCm != null ? `<div class="obs">${m.depthHigherCm}cm higher up</div>` : '');
   } else {
     h += `<div class="hero dim"><div class="big">–</div><div class="what">No reading this season</div></div>` +

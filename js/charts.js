@@ -122,9 +122,11 @@ function heatTable(rows, blocks) {
 export function seasonChart(container, report) {
   // Patrol readings where there are any; otherwise the automatic sensor (Val Thorens).
   const historyOf = (r) => (r.measured?.history?.length ? r.measured.history : r.auto?.history ?? []);
-  const series = report.resorts.map((r, i) => ({ r, i, pts: historyOf(r).filter((p) => p.depthCm != null) }))
+  // A resort borrowing another's station (Méribel → Mottaret) would draw the same line twice.
+  const borrowed = (r) => Boolean(r.stationName);
+  const series = report.resorts.filter((r) => !borrowed(r)).map((r) => ({ r, i: report.resorts.indexOf(r), pts: historyOf(r).filter((p) => p.depthCm != null) }))
     .filter((s) => s.pts.length);
-  const missing = report.resorts.filter((r) => !historyOf(r).length).map((r) => r.name);
+  const missing = report.resorts.filter((r) => !borrowed(r) && !historyOf(r).length).map((r) => r.name);
   if (!series.length) {
     container.innerHTML = '<p class="empty">No patrol readings yet this season.</p>';
     return;
@@ -201,7 +203,7 @@ export function profile(r, snowLineM, color) {
   // x is the dot's place along the stylised ridge (0–220, scaled below)
   if (val && val.depthCm != null) pts.push({ x: 12, elev: val.altitude, cm: val.depthCm, label: 'Valley', src: val.stale ? 'old reading' : 'measured hourly' });
   if (v) pts.push({ x: 70, elev: v.elevation, cm: v.depthCm, label: `${v.label}`, src: 'model' });
-  if (m && m.depthCm != null && !m.lastSeason) pts.push({ x: 52, elev: m.altitude, cm: m.depthCm, label: 'Patrol station', src: m.stale ? 'old reading' : 'measured' });
+  if (m && m.depthCm != null && !m.lastSeason) pts.push({ x: r.stationName ? 105 : 52, elev: m.altitude, cm: m.depthCm, label: r.stationName ? `Patrol, ${r.stationName}` : 'Patrol station', src: m.stale ? 'old reading' : 'measured' });
   if (a && a.depthCm != null) pts.push({ x: 88, elev: a.altitude, cm: a.depthCm, label: 'Sensor', src: a.stale ? 'old reading' : 'measured hourly' });
   if (s) pts.push({ x: 200, elev: s.elevation, cm: s.depthCm, label: s.label, src: 'model' });
   const lo = Math.min(...pts.map((p) => p.elev)) - 350, hi = Math.max(...pts.map((p) => p.elev)) + 150;
