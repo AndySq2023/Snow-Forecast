@@ -3,6 +3,16 @@ import { renderMap, togglePistes } from './map3d.js';
 import { loadPistes, pisteStats, DIFFICULTY } from './pistes.js';
 import { setSnowfall } from './snowfall.js';
 import { initWindy, initWebcams } from './live.js';
+import { normalOn, compareToNormal } from '../lib/normals.js';
+
+// Normal depth per station from past winters (scripts/update-normals.mjs). Static, so
+// loaded once; the cards and season chart redraw when it arrives.
+let normals = null;
+let lastReport = null;
+fetch('/data/normals.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
+  normals = j;
+  if (lastReport && normals) render(lastReport);
+}).catch(() => {});
 
 const REFRESH_MS = 30 * 60 * 1000;
 const TZ = 'Europe/Paris';
@@ -42,6 +52,7 @@ function card(r, i, report) {
     h += `<div class="hero dim"><div class="big">–</div><div class="what">No reading this season</div></div>` +
       (m?.lastSeason && m.depthCm != null ? `<div class="obs">Last: ${m.depthCm}cm, ${esc(new Date(m.observedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</div>` : '');
   }
+  h += normalLine(r);
   h += `<div class="stats">` +
     `<div class="stat"><div class="k">New 24h</div><div class="v">${cmv(r.fresh?.cm)}</div><div class="n">${r.fresh ? r.fresh.source : 'no data'}</div></div>` +
     `<div class="stat"><div class="k">Next 24h</div><div class="v">${cmv(s?.next24Cm)}</div><div class="n">${s ? `top<span class="nv"> · village ${v.next24Cm ?? '–'}cm</span>` : 'no forecast'}</div></div>` +
@@ -50,6 +61,26 @@ function card(r, i, report) {
   h += `<div class="terrain" data-resort="${r.id}"></div>`;
   if (v || r.auto || (m && !m.lastSeason)) h += profile(r, report.snowLineM, SERIES[i]);
   return h + '</section>';
+}
+
+const VERDICT = { below: 'Below normal', normal: 'Normal', above: 'Above normal' };
+const fmtDay = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short' });
+const isoDay = (d) => d.toLocaleDateString('en-CA', { timeZone: TZ });
+
+/** "Below normal · usually 48cm by 20 Dec (37–75), 31 winters" for the station this card reads. */
+function normalLine(r) {
+  if (!normals) return '';
+  // The reading the card leads with if it's measured; otherwise the resort's own station.
+  const m = r.measured && !r.measured.lastSeason ? r.measured : null;
+  const reading = r.headline?.source === 'automatic' ? r.auto : (m ?? r.auto);
+  const station = normals.stations?.[reading?.id ?? '']; // Méribel has no station, so no normal
+  if (!station) return '';
+  const today = isoDay(new Date());
+  const n = normalOn(station, today);
+  if (!n) return '';
+  const v = reading.depthCm != null ? compareToNormal(reading.depthCm, normalOn(station, reading.observedAt.slice(0, 10))) : null;
+  return `<div class="nrm">${v ? `<b class="v-${v}">${VERDICT[v]}</b> · ` : ''}usually ${n.p50}cm by ${esc(fmtDay.format(new Date()))} ` +
+    `<span class="dim">(${n.p25}–${n.p75}, ${n.winters} winters)</span></div>`;
 }
 
 function snowingNow(report) {
@@ -86,6 +117,7 @@ const PISTE_KEY = `<span class="lg piste-key">${DIFFICULTY.slice(0, 4).map((d) =
 
 let mapFailed = false;
 function render(report) {
+  lastReport = report;
   $('updated').textContent = `Updated ${fmtTime.format(new Date(report.generatedAt))}`;
   $('banners').innerHTML = (report.errors || []).map((e) =>
     `<div class="banner">${{ forecast: 'Forecast', stations: 'Patrol readings', auto: 'Sensor readings' }[e.source] ?? 'Data'} unavailable: ${esc(e.message)}</div>`).join('');
@@ -93,7 +125,7 @@ function render(report) {
   $('cards').innerHTML = report.resorts.map((r, i) => card(r, i, report)).join('');
   fillTerrain();
   heatmap($('heat'), report);
-  seasonChart($('season'), report);
+  seasonChart($('season'), report, normals);
   setSnowfall($('flakes'), snowingNow(report));
   if (!mapFailed) {
     renderMap($('map'), report, SERIES).catch((e) => {

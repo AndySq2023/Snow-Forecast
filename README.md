@@ -30,6 +30,8 @@ want to know how much snow there is and when more is coming. No accounts, no not
 | Forecast, model depth, freezing level | Open-Meteo | At each resort's village and summit. |
 | Snow line | Estimated from the two above | Halfway between the highest bare point and the lowest covered one. |
 | 3D terrain | AWS Terrain Tiles, rendered with MapLibre GL | Loaded from public CDNs, no key. |
+| Normal depth | Météo-France, every past winter | Each card says whether the station's latest reading is below normal, normal or above normal (outside / inside the middle half of past winters), and the season chart has a dashed median line. Courchevel, Mottaret and Les Menuires: patrol readings, ~30 winters from 1995/96. Val Thorens: its automatic sensor, only since 2019 (7 winters — the card says so). Méribel has no station, so no normal. Built once into `data/normals.json` by `npm run update-normals`; rerun after each season. |
+| Rain and snow quality | Open-Meteo (rain, temperature) | The snowfall heatmap hatches blocks with ≥1 mm of rain and dots wet snow (falling at −1 °C or warmer); the tooltip also says *dry powder* (−6 °C or colder). |
 | Runs and lifts | OpenSkiMap, from OpenStreetMap (ODbL) | Extracted once into `data/pistes.json` (~150 KB gzipped); refresh with `npm run update-pistes`. Community-mapped: a colour or route can occasionally differ from the resort's own piste map. Km are summed run length (matches the resorts' published totals within ~10–25%); run *counts* aren't shown because OpenStreetMap splits one piste into several segments. |
 | Live map | Windy.com embed | Windy's official embeddable map, no key. Its snow scale is in inches/feet — the embed has no setting for snow units. |
 | Webcams | Windy Webcams API, free tier | Needs a free key (below). |
@@ -68,6 +70,7 @@ lib/nivo.js       Météo-France station CSV → latest reading + season history
 lib/hourly.js     Météo-France hourly Savoie file (~20 MB, streamed) → automatic sensors
 lib/openmeteo.js  Open-Meteo → past/next snowfall, depth, 6-hour blocks, daily series
 lib/snow.js       combines both sources + estimates the snow line
+lib/normals.js    normal depth per day of the season; below/normal/above (data/normals.json)
 ```
 
 **Open-Meteo's free tier** is 10,000 calls a day *per IP*, and Vercel's outbound IPs are shared with
@@ -92,6 +95,7 @@ never stretched, and the page shows *Webcams provided by windy.com — add a web
 npm run dev    # http://localhost:3000 — static files + api/ functions, zero dependencies
 npm test       # node:test, zero dependencies
 npm run update-pistes   # re-extract runs and lifts from OpenSkiMap (~15 s, then commit data/pistes.json)
+npm run update-normals  # rebuild normal depths from past winters (~200 MB download; once a year, then commit data/normals.json)
 ```
 
 Third-party code and data licences: see [NOTICE](NOTICE).

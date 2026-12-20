@@ -19,6 +19,14 @@ Standalone project, unrelated to any other repo.
   credit (map attribution + footer). Piste colours are the French signage convention
   (`DIFFICULTY` in `js/pistes.js`), separate from the resort series colours. Show km by
   difficulty, not run counts (OSM splits runs into segments).
+- **Normals** (`lib/normals.js`, `data/normals.json`, `scripts/update-normals.mjs`): percentiles of
+  past winters per station and day of season. Built offline once a year — never at runtime — and
+  never including the current season. Readings are irregular, so seasons are interpolated only
+  across gaps ≤10 days; unknown days stay unknown, never zero. Old nivo files use commas and
+  zero-padded ids. Always show how many winters a normal is from.
+- **Rain / snow quality** come from Open-Meteo hourly `rain` and `temperature_2m` in the 6-hour
+  blocks (`snowQuality` in `lib/openmeteo.js`); the heatmap shows rain as a hatch (texture, not
+  colour) and wet snow as a dot.
 - **Dark theme only.** Colours are CSS tokens in `index.html`; resort series colours `--s1..--s4`
   are fixed to resort order (never re-assign by rank). Heatmap steps live in `js/charts.js`.
 - **Data:** measured depth from the Météo-France nivo CSV (`lib/nivo.js`, ported from

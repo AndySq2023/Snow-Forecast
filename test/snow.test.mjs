@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summariseLocation, forecastUrl } from '../lib/openmeteo.js';
+import { summariseLocation, forecastUrl, snowQuality } from '../lib/openmeteo.js';
 import { buildReport, estimateSnowLine, headlineFor } from '../lib/snow.js';
 import { RESORTS, FORECAST_POINTS } from '../lib/resorts.js';
 
@@ -149,4 +149,22 @@ test('the report attaches the Val Thorens sensor and the valley sensor, and uses
   assert.equal(r.resorts.find((x) => x.id === 'menuires').valley.altitude, 1443);
   // bare at 1443m, 69cm at 2277m → halfway
   assert.equal(r.snowLineM, 1850);
+});
+
+test('snow quality: cold snow is dry powder, snow near 0 °C is wet, too little says nothing', () => {
+  assert.equal(snowQuality([1, 1, 0], [-9, -8, 2]), 'dry');   // only hours with snow count
+  assert.equal(snowQuality([2, 1], [0, -0.5]), 'wet');
+  assert.equal(snowQuality([2, 1], [-3, -4]), null);          // in between
+  assert.equal(snowQuality([0.2, 0.1], [-10, -10]), null);    // under 0.5 cm
+});
+
+test('6-hour blocks carry rain and snow quality when the forecast has them', () => {
+  const loc = location({ snowAt: (i) => (i >= 60 && i < 66 ? 1 : 0) });
+  loc.hourly.rain = loc.hourly.time.map((_, i) => (i >= 66 && i < 72 ? 0.5 : 0));
+  loc.hourly.temperature_2m = loc.hourly.time.map((_, i) => (i < 66 ? -8 : 1));
+  const s = summariseLocation(loc, NOW);
+  assert.equal(s.blocks[10].snowfallCm, 6);
+  assert.equal(s.blocks[10].quality, 'dry');
+  assert.equal(s.blocks[11].rainMm, 3);
+  assert.equal(s.blocks[11].quality, null);
 });

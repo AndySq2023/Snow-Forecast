@@ -1,6 +1,8 @@
 // SVG charts, no library. Colours come from CSS tokens in index.html so the
 // charts and the page always agree.
 
+import { normalOn } from '../lib/normals.js';
+
 export const SERIES = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)']; // fixed order = resort order
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -40,6 +42,9 @@ export const HEAT_STEPS = [
   { min: 15, max: 25, color: '#9ec5f4', label: '15–25' },
   { min: 25, max: Infinity, color: '#eaf3fe', label: '25+' },
 ];
+// A block counts as rainy from 1 mm; snow quality labels for the tooltip.
+const RAIN_MM = 1;
+const QUALITY = { dry: 'dry powder', wet: 'wet snow' };
 const heatColor = (cm) => HEAT_STEPS.find((s) => cm < s.max)?.color ?? HEAT_STEPS.at(-1).color;
 
 export function heatmap(container, report) {
@@ -59,7 +64,10 @@ export function heatmap(container, report) {
   const x = (b) => labelW + b * (cell + gap);
   const nowIdx = blocks.findIndex((b) => !b.past);
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Snowfall every 6 hours for each resort, past two days and next seven">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Snowfall every 6 hours for each resort, past two days and next seven, with rain hatched">` +
+    // Rain: a hatch over the cell, so it reads without relying on colour.
+    `<defs><pattern id="rain-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+    `<line x1="0" y1="0" x2="0" y2="5" stroke="#8fd3b6" stroke-width="1.6"/></pattern></defs>`;
   // day headers + separators
   blocks.forEach((b, k) => {
     if (b.start.endsWith('T00:00')) {
@@ -74,6 +82,12 @@ export function heatmap(container, report) {
     svg += `<text x="${labelW - 8}" y="${yy + 15}" text-anchor="end" class="rs">${esc(row.sub)}</text>`;
     row.point.blocks.forEach((b, j) => {
       svg += `<rect x="${x(j)}" y="${yy}" width="${cell}" height="${cell}" rx="3" fill="${heatColor(b.snowfallCm)}"${b.past ? ' opacity="0.55"' : ''} data-r="${k}" data-b="${j}"/>`;
+      if (b.quality === 'wet') {
+        svg += `<circle cx="${x(j) + cell - 5}" cy="${yy + 5}" r="2.6" fill="var(--warn)" stroke="#0b0f14" stroke-width="1"${b.past ? ' opacity="0.55"' : ''} pointer-events="none"/>`;
+      }
+      if (b.rainMm >= RAIN_MM) {
+        svg += `<rect x="${x(j)}" y="${yy}" width="${cell}" height="${cell}" rx="3" fill="url(#rain-hatch)"${b.past ? ' opacity="0.55"' : ''} pointer-events="none"/>`;
+      }
     });
   });
   if (nowIdx > 0) {
@@ -95,7 +109,8 @@ export function heatmap(container, report) {
     const start = wall(b.start), endH = String((start.getUTCHours() + 6) % 24).padStart(2, '0');
     const box = container.getBoundingClientRect(), r = t.getBoundingClientRect();
     tip.show(`<strong>${esc(row.resort.name)}</strong> · ${esc(row.sub)}<br>${esc(fmtLong.format(start))}, ${b.start.slice(11, 13)}–${endH}h` +
-      `<br><b>${b.snowfallCm} cm</b> snow${b.freezingLevelM != null ? ` · freezing level ${b.freezingLevelM}m` : ''}${b.past ? ' · past' : ''}`,
+      `<br><b>${b.snowfallCm} cm</b> ${b.quality ? QUALITY[b.quality] : 'snow'}${b.rainMm >= RAIN_MM ? ` · <b>${b.rainMm} mm</b> rain` : ''}` +
+      `${b.freezingLevelM != null ? `<br>freezing level ${b.freezingLevelM}m` : ''}${b.past ? ' · past' : ''}`,
       r.left - box.left + r.width / 2, r.top - box.top - 8);
   };
   svgEl.addEventListener('mousemove', onCell);
@@ -106,22 +121,31 @@ export function heatmap(container, report) {
 function heatLegend() {
   return `<div class="legend heat-legend"><span class="lt">cm per 6h</span>` +
     HEAT_STEPS.map((s) => `<span class="sw"><i style="background:${s.color}"></i>${s.label}</span>`).join('') +
-    `<span class="lt">· faded = past</span></div>`;
+    `<span class="sw"><i class="rain"></i>rain</span><span class="sw"><i class="wet"></i>wet snow</span><span class="lt">· faded = past · hover for dry powder</span></div>`;
 }
 
 function heatTable(rows, blocks) {
   const days = [...new Set(blocks.map((b) => b.start.slice(0, 10)))];
   return `<details><summary>Show as table (daily totals)</summary><div class="scroll"><table><thead><tr><th></th>${days.map((d) => `<th>${esc(fmtDay.format(wall(d)))}</th>`).join('')}</tr></thead><tbody>` +
     rows.map((row) => `<tr><td>${esc(row.resort.name)} ${esc(row.sub)}</td>${days.map((d) => {
-      const t = row.point.blocks.filter((b) => b.start.startsWith(d)).reduce((a, b) => a + b.snowfallCm, 0);
-      return `<td>${Math.round(t)}</td>`;
+      const day = row.point.blocks.filter((b) => b.start.startsWith(d));
+      const t = day.reduce((a, b) => a + b.snowfallCm, 0), rain = day.reduce((a, b) => a + (b.rainMm ?? 0), 0);
+      return `<td>${Math.round(t)}${rain >= RAIN_MM ? ` <span class="dim">+${Math.round(rain)}mm rain</span>` : ''}</td>`;
     }).join('')}</tr>`).join('') + '</tbody></table></div></details>';
 }
 
 // ---------------------------------------------------------------- season lines
-export function seasonChart(container, report) {
-  // Patrol readings where there are any; otherwise the automatic sensor (Val Thorens).
-  const historyOf = (r) => (r.measured?.history?.length ? r.measured.history : r.auto?.history ?? []);
+/**
+ * The station whose readings a resort's season line uses: an in-resort automatic sensor
+ * when there is one (Val Thorens — hourly, longer record, and its normal), else the patrol.
+ */
+export function seasonStationOf(r) {
+  return r.auto?.history?.length ? r.auto.id : r.measured?.history?.length ? r.measured.id : null;
+}
+
+export function seasonChart(container, report, normals = null) {
+  // In-resort automatic sensor where there is one (Val Thorens), else patrol readings.
+  const historyOf = (r) => (r.auto?.history?.length ? r.auto.history : r.measured?.history ?? []);
   const series = report.resorts.map((r, i) => ({ r, i, pts: historyOf(r).filter((p) => p.depthCm != null) }))
     .filter((s) => s.pts.length);
   const missing = report.resorts.filter((r) => !historyOf(r).length).map((r) => r.name);
@@ -135,7 +159,18 @@ export function seasonChart(container, report) {
   if (startAt) series.forEach((s) => { s.pts = s.pts.filter((p) => p.date >= startAt); });
   const allDates = series.flatMap((s) => s.pts.map((p) => p.date)).sort();
   const t0 = wall(allDates[0]).getTime(), t1 = Math.max(wall(allDates.at(-1)).getTime(), t0 + 7 * 864e5);
-  const maxD = Math.max(20, ...series.flatMap((s) => s.pts.map((p) => p.depthCm)));
+  // Normal (median of past winters) for each day shown, per series' station; dashed behind the lines.
+  const span0 = Math.round((t1 - t0) / 864e5);
+  series.forEach((s) => {
+    const st = normals?.stations?.[seasonStationOf(s.r)];
+    s.normal = st ? Array.from({ length: span0 + 1 }, (_, d) => {
+      const iso = new Date(t0 + d * 864e5).toISOString().slice(0, 10);
+      return { date: iso, n: normalOn(st, iso) };
+    }) : null;
+    s.winters = st?.winters ?? null;
+  });
+  const maxD = Math.max(20, ...series.flatMap((s) => s.pts.map((p) => p.depthCm)),
+    ...series.flatMap((s) => (s.normal ?? []).map((x) => x.n?.p50 ?? 0)));
   const yMax = Math.ceil(maxD / (maxD > 100 ? 50 : 10)) * (maxD > 100 ? 50 : 10);
   const W = 900, H = 300, L = 44, R = 150, T = 14, B = 28;
   const X = (d) => L + ((wall(d).getTime() - t0) / (t1 - t0)) * (W - L - R);
@@ -152,6 +187,16 @@ export function seasonChart(container, report) {
     const iso = new Date(t0 + d * 864e5).toISOString().slice(0, 10);
     svg += `<text x="${X(iso)}" y="${H - 8}" text-anchor="middle" class="ax">${esc(fmtDate.format(wall(iso)))}</text>`;
   }
+  series.forEach((s) => {
+    if (!s.normal) return;
+    let d = '', pen = false;
+    for (const x of s.normal) {
+      if (x.n == null) { pen = false; continue; }
+      d += `${pen ? 'L' : 'M'}${X(x.date).toFixed(1)},${Y(x.n.p50).toFixed(1)}`;
+      pen = true;
+    }
+    if (d) svg += `<path d="${d}" fill="none" stroke="${SERIES[s.i]}" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.6"/>`;
+  });
   const ends = [];
   series.forEach((s) => {
     const d = s.pts.map((p, k) => `${k ? 'L' : 'M'}${X(p.date).toFixed(1)},${Y(p.depthCm).toFixed(1)}`).join('');
@@ -168,7 +213,7 @@ export function seasonChart(container, report) {
   svg += `<rect class="hitzone" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
 
   container.innerHTML = `<div class="legend">${series.map((s) => `<span class="sw"><i class="line" style="background:${SERIES[s.i]}"></i>${esc(s.r.name)}</span>`).join('')}` +
-    `<span class="lt">· depth in cm</span>` + (missing.length ? `<span class="lt">· no readings: ${esc(missing.join(', '))}</span>` : '') + `</div><div class="plot">${svg}</div>` +
+    `<span class="lt">· depth in cm</span>` + (series.some((s) => s.normal) ? `<span class="lt">· dashed = normal (median of past winters)</span>` : '') + (missing.length ? `<span class="lt">· no readings: ${esc(missing.join(', '))}</span>` : '') + `</div><div class="plot">${svg}</div>` +
     `<details><summary>Show as table</summary><div class="scroll"><table><thead><tr><th>Date</th>${series.map((s) => `<th>${esc(s.r.name)}</th>`).join('')}</tr></thead><tbody>` +
     [...new Set(allDates)].map((d) => `<tr><td>${esc(fmtDate.format(wall(d)))}</td>${series.map((s) => `<td>${s.pts.find((p) => p.date === d)?.depthCm ?? ''}</td>`).join('')}</tr>`).join('') +
     `</tbody></table></div></details>`;
@@ -184,7 +229,8 @@ export function seasonChart(container, report) {
     xh.setAttribute('x1', X(day)); xh.setAttribute('x2', X(day)); xh.style.display = '';
     const lines = series.map((s) => {
       const v = [...s.pts].reverse().find((q) => q.date <= day);
-      return `<span class="tk" style="background:${SERIES[s.i]}"></span>${esc(s.r.name)}: <b>${v ? v.depthCm + ' cm' : '–'}</b>${v && v.date !== day ? ` <span class="dim">(${esc(fmtDate.format(wall(v.date)))})</span>` : ''}`;
+      const nrm = s.normal?.find((x) => x.date === day)?.n;
+      return `<span class="tk" style="background:${SERIES[s.i]}"></span>${esc(s.r.name)}: <b>${v ? v.depthCm + ' cm' : '–'}</b>${v && v.date !== day ? ` <span class="dim">(${esc(fmtDate.format(wall(v.date)))})</span>` : ''}${nrm ? ` <span class="dim">· normal ${nrm.p50}</span>` : ''}`;
     });
     const scale = plot.clientWidth / W;
     tip.show(`<strong>${esc(fmtLong.format(wall(day)))}</strong><br>${lines.join('<br>')}`, X(day) * scale, T * scale);
