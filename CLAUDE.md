@@ -27,7 +27,7 @@ Standalone project, unrelated to any other repo.
 - **Rain / snow quality** come from Open-Meteo hourly `rain` and `temperature_2m` in the 6-hour
   blocks (`snowQuality` in `lib/openmeteo.js`); the heatmap shows rain as a hatch (texture, not
   colour) and wet snow as a dot.
-- **Dark theme only.** Colours are CSS tokens in `index.html`; resort series colours `--s1..--s4`
+- **Dark theme only.** Colours are CSS tokens in `index.html`; resort series colours `--s1..--s5`
   are fixed to resort order (never re-assign by rank). Heatmap steps live in `js/charts.js`.
 - **Data:** measured depth from the Météo-France nivo CSV (`lib/nivo.js`, ported from
   faizpuru/meteofrance-montagne, MIT — keep NOTICE up to date), forecast from Open-Meteo
